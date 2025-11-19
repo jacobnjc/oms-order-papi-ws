@@ -1,0 +1,9 @@
+https:
+  port: "8081"
+  
+request:
+  host: "localhost"
+  port: "8081"
+  path: "keystore.jks"
+  alias: "orderpapi"
+  password: "orderpapi123"

@@ -1,0 +1,14 @@
+%dw 2.0
+
+type auto_6e764a7f_958e_46f7_942a_9dead420178d_Input_Payload = {
+  totalAmount: Number, 
+  orderId?: String, 
+  customerId: String, 
+  currency: String, 
+  correlationId: String, 
+  orderDate: String, 
+  items: Array<{    unitPrice: Number,     quantity: Number,     productId: String,     _?: Any  }>, 
+  status: String, 
+  _?: Any
+}
+

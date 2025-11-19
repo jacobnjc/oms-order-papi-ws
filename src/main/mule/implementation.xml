@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:tls="http://www.mulesoft.org/schema/mule/tls" xmlns:http="http://www.mulesoft.org/schema/mule/http"
+	xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+	xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd
+http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+http://www.mulesoft.org/schema/mule/tls http://www.mulesoft.org/schema/mule/tls/current/mule-tls.xsd">
+	<flow name="post-order-flow" doc:id="6e764a7f-958e-46f7-942a-9dead420178d" >
+		<logger level="INFO" doc:name="Logger" doc:id="9c4d24a5-db39-4dd3-bccd-af825b9659f1" />
+		<ee:transform doc:name="Transform Message" doc:id="f8795aa4-1531-4f0d-9707-3c581307c321">
+			<ee:message>
+				<ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  "customerId": payload.customerId,
+  "orderDate": now(),
+  "status": "PENDING",
+  "totalAmount": payload.totalAmount,
+  "currency": payload.currency,
+  "items": [
+    {
+      "productId": payload.productId,
+      "quantity": payload.quantity,
+      "unitPrice": payload.unitPrice
+    }
+  ],
+  "correlationId": payload.correlationId
+}]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<http:request method="POST" doc:name="Mysql sapi getOrderById" doc:id="20a7acd1-4581-43ce-a747-2373fb27ba6f" config-ref="HTTPS_Request_configuration" path="/sql/orders">
+		</http:request>
+		<logger level="INFO" doc:name="Logger" doc:id="ab900fa1-3ebc-4b9d-9eb4-2444502f5777" />
+	</flow>
+	<flow name="post-validate-order-flow" doc:id="fe38d320-f4a0-4119-b401-aa3b572e763a" >
+		<logger level="INFO" doc:name="Logger" doc:id="81562c25-9cbd-44ac-b04e-56eca962e0b1" message="#[payload]"/>
+		<set-variable value="#[payload.orderId as String]" doc:name="orderId" doc:id="7c4e3dc9-3490-4c78-964d-eead77fcf2f4" variableName="orderId"/>
+		<http:request method="GET" doc:name="Mysql sapi getOrderById" doc:id="e981c19a-183e-4769-9e27-787e650ef13e" path="/sql/orders/{id}" config-ref="HTTPS_Request_configuration">
+			<http:uri-params ><![CDATA[#[output application/java
+---
+{
+	"id" : vars.orderId
+}]]]></http:uri-params>
+		</http:request>
+		<choice doc:name="Choice" doc:id="a26ca4e0-0d4f-43df-85cb-4498d217dde0" >
+			<when expression="#[!isEmpty(payload)]">
+				<ee:transform doc:name="Transform Message" doc:id="ac3918f6-2bea-4bd7-aafc-0eb6803a6ead" >
+					<ee:message >
+						<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+"Order Validated Successfully"
+	
+]]></ee:set-payload>
+					</ee:message>
+				</ee:transform>
+			</when>
+			<otherwise >
+				<ee:transform doc:name="Transform Message" doc:id="b91fa731-0d2d-4e85-bee9-995e8d283b82">
+			<ee:message>
+				<ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+"Invalid orderId"
+	
+]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+			</otherwise>
+		</choice>
+		<logger level="INFO" doc:name="Logger" doc:id="dbf90259-ccd7-4851-9b8d-4d05bbca473b" />
+	</flow>
+	<flow name="put-update-order-flow" doc:id="12f33962-f44c-46df-8b10-de81cd7b252d" >
+		<logger level="INFO" doc:name="Logger" doc:id="b69cb682-2e7d-4ff6-bded-5f6b277b8a0a" />
+		<set-variable value="#[payload.orderId as String]" doc:name="orderId" doc:id="737b7e9d-f124-4b9b-8146-205e774bd583" variableName="orderId" />
+		<http:request method="PUT" doc:name="Mysql sapi updateOrderById" doc:id="bacf7d40-1036-4a56-be10-fc2729dfc00c" config-ref="HTTPS_Request_configuration" path="/sql/orders/{id}" >
+			<http:uri-params ><![CDATA[#[output application/java
+---
+{
+	"id" : vars.orderId
+}]]]></http:uri-params>
+		</http:request>
+		<ee:transform doc:name="Transform Message" doc:id="f13b5dbe-0bc6-4442-be19-d967d9f4ce3b" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+{
+	message: "Order Updated Successfully"
+}]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<logger level="INFO" doc:name="Logger" doc:id="f2fcc7e7-36de-42cc-a633-489e447b244f" />
+	</flow>
+	<flow name="put-cancel-order-flow" doc:id="3fc73e51-d966-4234-88e5-ab8a55299d42" >
+		<logger level="INFO" doc:name="Logger" doc:id="db8b81ff-73c0-40be-bafa-186cd190face" />
+		<set-variable value="#[payload.orderId as String]" doc:name="orderId" doc:id="3153799e-7891-4175-9029-062a11a305a5" variableName="orderId" />
+		<ee:transform doc:name="Transform Message" doc:id="44ed09f0-6f23-465c-9505-e1bba4607a5a" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+{
+	status: "Cancelled"
+}]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<http:request method="PUT" doc:name="Mysql sapi updateOrderById" doc:id="9fea3279-d92a-4b2f-b50a-044647435199" config-ref="HTTPS_Request_configuration" path="/sql/orders/{id}" >
+			<http:uri-params ><![CDATA[#[output application/java
+---
+{
+	"id" : vars.orderId
+}]]]></http:uri-params>
+		</http:request>
+		<ee:transform doc:name="Transform Message" doc:id="d5e312ed-6932-4ed9-b562-ed6367618c8d" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+{
+	message: "Order Cancelled Successfully"
+}]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<logger level="INFO" doc:name="Logger" doc:id="3b6b517f-4700-4ad3-b03e-1cd629ed2c1a" />
+	</flow>
+</mule>
